@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>i-MINIT | Kamera Imbas Surat</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #17365d;
+  margin: 0;
+  padding: 20px;
+  text-align: center;
+}
+.container {
+  max-width: 750px;
+  margin: auto;
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 4px 15px #0001;
+}
+h2 { color: #07336d; }
+video, canvas, #gambar {
+  width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+  background: #111;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 18px;
+  margin: 6px;
+  color: white;
+  background: #07336d;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:disabled { opacity: .45; }
+#status {
+  margin: 15px 0;
+  font-size: 14px;
+  color: #475569;
+}
+#hasil { display: none; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2>i-MINIT</h2>
+  <h3>IMBAS SURAT MASUK</h3>
+  <p>Halaman Kamera Imbas Surat</p>
+
+  <video id="kamera" autoplay playsinline muted></video>
+
+  <div>
+    <button onclick="mulaKamera()">BUKA KAMERA</button>
+    <button onclick="ambilGambar()" id="btnAmbil" disabled>AMBIL GAMBAR</button>
+    <button onclick="tutupKamera()">TUTUP KAMERA</button>
+  </div>
+
+  <div id="status">Kamera belum dibuka.</div>
+
+  <div id="hasil">
+    <h3>Pratonton Imbasan</h3>
+    <canvas id="kanvas"></canvas>
+    <p>Gambar ini hanya berada dalam paparan sementara.</p>
+    <button onclick="padamGambar()">PADAM GAMBAR</button>
+  </div>
+</div>
+
+<script>
+let aliranKamera = null;
+
+async function mulaKamera() {
+  const video = document.getElementById("kamera");
+  const status = document.getElementById("status");
+
+  try {
+    tutupKamera();
+
+    aliranKamera = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      }
+    });
+
+    video.srcObject = aliranKamera;
+    await video.play();
+
+    document.getElementById("btnAmbil").disabled = false;
+    status.textContent = "Kamera berjaya dibuka. Sila halakan kepada surat.";
+  } catch (error) {
+    status.textContent =
+      "Kamera gagal dibuka: " + error.message +
+      ". Pastikan laman menggunakan HTTPS dan kebenaran kamera diberikan.";
+  }
+}
+
+function ambilGambar() {
+  const video = document.getElementById("kamera");
+  const kanvas = document.getElementById("kanvas");
+
+  if (!video.videoWidth) {
+    alert("Kamera belum bersedia.");
+    return;
+  }
+
+  kanvas.width = video.videoWidth;
+  kanvas.height = video.videoHeight;
+
+  const konteks = kanvas.getContext("2d");
+  konteks.drawImage(video, 0, 0);
+
+  document.getElementById("hasil").style.display = "block";
+  document.getElementById("status").textContent =
+    "Gambar berjaya ditangkap untuk pratonton sementara.";
+}
+
+function padamGambar() {
+  const kanvas = document.getElementById("kanvas");
+  kanvas.width = 0;
+  kanvas.height = 0;
+  document.getElementById("hasil").style.display = "none";
+  document.getElementById("status").textContent = "Pratonton gambar dipadam.";
+}
+
+function tutupKamera() {
+  if (aliranKamera) {
+    aliranKamera.getTracks().forEach(track => track.stop());
+    aliranKamera = null;
+  }
+
+  document.getElementById("kamera").srcObject = null;
+  document.getElementById("btnAmbil").disabled = true;
+}
+</script>
+
+</body>
+</html>
