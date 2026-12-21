@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>i-MINIT | Kamera Imbas Surat</title>
 <style>
+* { box-sizing: border-box; }
 body {
   font-family: Arial, sans-serif;
   background: #f1f5f9;
   color: #17365d;
   margin: 0;
-  padding: 20px;
+  padding: 16px;
   text-align: center;
 }
 .container {
@@ -22,7 +23,8 @@ body {
   box-shadow: 0 4px 15px #0001;
 }
 h2 { color: #07336d; }
-video, canvas, #gambar {
+video, canvas {
+  display: block;
   width: 100%;
   max-height: 480px;
   object-fit: contain;
@@ -30,23 +32,40 @@ video, canvas, #gambar {
   border-radius: 10px;
   margin-top: 12px;
 }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
 button {
   border: 0;
   border-radius: 8px;
-  padding: 13px 18px;
-  margin: 6px;
+  padding: 14px 18px;
   color: white;
   background: #07336d;
   font-weight: bold;
   cursor: pointer;
+  min-height: 46px;
 }
-button:disabled { opacity: .45; }
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
 #status {
   margin: 15px 0;
   font-size: 14px;
   color: #475569;
 }
 #hasil { display: none; }
+#btnAmbil { background: #16803c; }
+#btnTutup { background: #b42318; }
+@media (max-width: 480px) {
+  body { padding: 8px; }
+  .container { padding: 14px; }
+  .actions button { width: 100%; }
+}
 </style>
 </head>
 <body>
@@ -58,10 +77,10 @@ button:disabled { opacity: .45; }
 
   <video id="kamera" autoplay playsinline muted></video>
 
-  <div>
-    <button onclick="mulaKamera()">BUKA KAMERA</button>
-    <button onclick="ambilGambar()" id="btnAmbil" disabled>AMBIL GAMBAR</button>
-    <button onclick="tutupKamera()">TUTUP KAMERA</button>
+  <div class="actions">
+    <button type="button" id="btnBuka">BUKA KAMERA</button>
+    <button type="button" id="btnAmbil" disabled>AMBIL GAMBAR</button>
+    <button type="button" id="btnTutup" disabled>TUTUP KAMERA</button>
   </div>
 
   <div id="status">Kamera belum dibuka.</div>
@@ -70,19 +89,35 @@ button:disabled { opacity: .45; }
     <h3>Pratonton Imbasan</h3>
     <canvas id="kanvas"></canvas>
     <p>Gambar ini hanya berada dalam paparan sementara.</p>
-    <button onclick="padamGambar()">PADAM GAMBAR</button>
+    <button type="button" id="btnPadam">PADAM GAMBAR</button>
   </div>
 </div>
 
 <script>
+const video = document.getElementById("kamera");
+const statusPaparan = document.getElementById("status");
+const btnBuka = document.getElementById("btnBuka");
+const btnAmbil = document.getElementById("btnAmbil");
+const btnTutup = document.getElementById("btnTutup");
+const kanvas = document.getElementById("kanvas");
+const hasil = document.getElementById("hasil");
+
 let aliranKamera = null;
 
+btnBuka.addEventListener("click", mulaKamera);
+btnAmbil.addEventListener("click", ambilGambar);
+btnTutup.addEventListener("click", tutupKamera);
+document.getElementById("btnPadam").addEventListener("click", padamGambar);
+
 async function mulaKamera() {
-  const video = document.getElementById("kamera");
-  const status = document.getElementById("status");
+  tutupKamera();
+  statusPaparan.textContent = "Sedang membuka kamera...";
+  btnBuka.disabled = true;
 
   try {
-    tutupKamera();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("Pelayar tidak menyokong akses kamera. Sila gunakan Chrome.");
+    }
 
     aliranKamera = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -94,23 +129,29 @@ async function mulaKamera() {
     });
 
     video.srcObject = aliranKamera;
+
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = reject;
+    });
+
     await video.play();
 
-    document.getElementById("btnAmbil").disabled = false;
-    status.textContent = "Kamera berjaya dibuka. Sila halakan kepada surat.";
+    btnAmbil.disabled = false;
+    btnTutup.disabled = false;
+    statusPaparan.textContent = "Kamera sedia. Halakan kamera kepada surat.";
   } catch (error) {
-    status.textContent =
-      "Kamera gagal dibuka: " + error.message +
-      ". Pastikan laman menggunakan HTTPS dan kebenaran kamera diberikan.";
+    statusPaparan.textContent = "Kamera gagal dibuka: " + error.message;
+    tutupKamera();
+  } finally {
+    btnBuka.disabled = false;
   }
 }
 
 function ambilGambar() {
-  const video = document.getElementById("kamera");
-  const kanvas = document.getElementById("kanvas");
-
-  if (!video.videoWidth) {
-    alert("Kamera belum bersedia.");
+  if (!aliranKamera || video.readyState < 2 ||
+      video.videoWidth === 0 || video.videoHeight === 0) {
+    statusPaparan.textContent = "Kamera belum bersedia. Sila tunggu sebentar.";
     return;
   }
 
@@ -118,19 +159,19 @@ function ambilGambar() {
   kanvas.height = video.videoHeight;
 
   const konteks = kanvas.getContext("2d");
-  konteks.drawImage(video, 0, 0);
+  konteks.drawImage(video, 0, 0, kanvas.width, kanvas.height);
 
-  document.getElementById("hasil").style.display = "block";
-  document.getElementById("status").textContent =
-    "Gambar berjaya ditangkap untuk pratonton sementara.";
+  hasil.style.display = "block";
+  statusPaparan.textContent = "Gambar berjaya ditangkap untuk pratonton sementara.";
 }
 
 function padamGambar() {
-  const kanvas = document.getElementById("kanvas");
+  const konteks = kanvas.getContext("2d");
+  konteks.clearRect(0, 0, kanvas.width, kanvas.height);
   kanvas.width = 0;
   kanvas.height = 0;
-  document.getElementById("hasil").style.display = "none";
-  document.getElementById("status").textContent = "Pratonton gambar dipadam.";
+  hasil.style.display = "none";
+  statusPaparan.textContent = "Pratonton gambar dipadam.";
 }
 
 function tutupKamera() {
@@ -139,8 +180,10 @@ function tutupKamera() {
     aliranKamera = null;
   }
 
-  document.getElementById("kamera").srcObject = null;
-  document.getElementById("btnAmbil").disabled = true;
+  video.pause();
+  video.srcObject = null;
+  btnAmbil.disabled = true;
+  btnTutup.disabled = true;
 }
 </script>
 
